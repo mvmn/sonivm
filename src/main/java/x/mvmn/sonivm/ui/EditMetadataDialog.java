@@ -19,6 +19,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
 import x.mvmn.sonivm.playqueue.PlaybackQueueEntry;
+import x.mvmn.sonivm.playqueue.PlaybackQueueEntry.TrackMetadata;
 import x.mvmn.sonivm.playqueue.PlaybackQueuePersistenceService;
 import x.mvmn.sonivm.ui.model.PlaybackQueueTableModel;
 import x.mvmn.sonivm.ui.util.swing.SwingUtil;
@@ -111,6 +112,9 @@ public class EditMetadataDialog extends JDialog {
 				for (int i = 0; i < selectedRows.length; i++) {
 					PlaybackQueueEntry entry = playbackQueueTableModel.getEntry(queueIndex, selectedRows[i]);
 					boolean changed = false;
+					if (entry.getTrackMetadata() == null) {
+						entry.setTrackMetadata(TrackMetadata.builder().build());
+					}
 					if (cbTrackNumber.isSelected()) {
 						entry.getTrackMetadata().setTrackNumber(tfTrackNumber.getText());
 						changed = true;
