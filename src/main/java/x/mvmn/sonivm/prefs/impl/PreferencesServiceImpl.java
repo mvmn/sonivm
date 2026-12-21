@@ -22,6 +22,7 @@ import x.mvmn.sonivm.Sonivm;
 import x.mvmn.sonivm.impl.RepeatMode;
 import x.mvmn.sonivm.impl.ShuffleMode;
 import x.mvmn.sonivm.prefs.PreferencesService;
+import x.mvmn.sonivm.ui.retro.ColorAdjustment;
 import x.mvmn.sonivm.util.EncryptionUtil;
 import x.mvmn.sonivm.util.EncryptionUtil.KeyAndNonce;
 import x.mvmn.sonivm.util.Tuple4;
@@ -75,6 +76,7 @@ public class PreferencesServiceImpl implements PreferencesService {
 	private static final String KEY_VOLUME = "volume";
 	private static final String KEY_BALANCE = "balance";
 	private static final String KEY_NOTIFICATIONS_ENABLED = "notificationsenabled";
+	private static final String KEY_SKIN_COLOR_ADJUSTMENT = "skinColorAdjustment";
 
 	private final Preferences prefs;
 	private final KeyAndNonce keyAndNonce;
@@ -242,6 +244,34 @@ public class PreferencesServiceImpl implements PreferencesService {
 	@Override
 	public void setEqGain(int eqGain) {
 		prefs.put(KEY_EQ_GAIN, Integer.toString(eqGain));
+	}
+
+	@Override
+	public ColorAdjustment getSkinColorAdjustment() {
+		String value = prefs.get(KEY_SKIN_COLOR_ADJUSTMENT, null);
+		if (value == null) {
+			return ColorAdjustment.identity();
+		}
+		String[] parts = value.split(",");
+		if (parts.length != 4) {
+			LOGGER.warning("Malformed skin color adjustment preference " + KEY_SKIN_COLOR_ADJUSTMENT + " value " + value);
+			return ColorAdjustment.identity();
+		}
+		try {
+			return new ColorAdjustment(Integer.parseInt(parts[0].trim()), Integer.parseInt(parts[1].trim()),
+					Integer.parseInt(parts[2].trim()), Integer.parseInt(parts[3].trim()));
+		} catch (NumberFormatException nfe) {
+			LOGGER.warning("Number format exception for preference " + KEY_SKIN_COLOR_ADJUSTMENT + " value " + value);
+			return ColorAdjustment.identity();
+		}
+	}
+
+	@Override
+	public void setSkinColorAdjustment(ColorAdjustment value) {
+		ColorAdjustment adjustment = value != null ? value : ColorAdjustment.identity();
+		prefs.put(KEY_SKIN_COLOR_ADJUSTMENT,
+				adjustment.getHueShift() + "," + adjustment.getSaturation() + "," + adjustment.getLightness() + ","
+						+ adjustment.getContrast());
 	}
 
 	@Override

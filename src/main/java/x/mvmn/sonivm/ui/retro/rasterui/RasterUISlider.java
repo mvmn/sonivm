@@ -10,12 +10,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import lombok.Getter;
 import lombok.Setter;
+import x.mvmn.sonivm.ui.retro.SkinImage;
 
 public class RasterUISlider extends RasterUIComponent implements MouseListener, MouseMotionListener {
 
-	protected final BufferedImage sliderBackground;
-	protected final BufferedImage sliderButtonReleased;
-	protected final BufferedImage sliderButtonPressed;
+	protected final SkinImage sliderBackground;
+	protected final SkinImage sliderButtonReleased;
+	protected final SkinImage sliderButtonPressed;
 	@Getter
 	protected final int range;
 	protected final boolean vertical;
@@ -66,9 +67,9 @@ public class RasterUISlider extends RasterUIComponent implements MouseListener, 
 				vertical ? sliderBackground.getWidth() : Math.max(sliderBackground.getWidth(), range + sliderButtonPressed.getWidth()),
 				vertical ? Math.max(sliderBackground.getHeight(), range + sliderButtonPressed.getHeight()) : sliderBackground.getHeight(),
 				BufferedImage.TYPE_INT_ARGB), x, y);
-		this.sliderBackground = sliderBackground;
-		this.sliderButtonReleased = sliderButtonReleased;
-		this.sliderButtonPressed = sliderButtonPressed;
+		this.sliderBackground = registerSkinImage(sliderBackground);
+		this.sliderButtonReleased = registerSkinImage(sliderButtonReleased);
+		this.sliderButtonPressed = registerSkinImage(sliderButtonPressed);
 		this.range = range;
 		this.vertical = vertical;
 		this.sliderPosition = initialPosition;
@@ -97,16 +98,16 @@ public class RasterUISlider extends RasterUIComponent implements MouseListener, 
 
 	@Override
 	public void repaint() {
-		BufferedImage argbBackgroundImage = super.image;
+		BufferedImage argbBackgroundImage = super.image.get();
 		Graphics2D g2d = argbBackgroundImage.createGraphics();
 		g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1.0f));
 		int timesToPaint = (int) Math.round(Math.floor(vertical ? this.getHeight() : this.getWidth())
 				/ (vertical ? this.sliderBackground.getHeight() : this.sliderBackground.getWidth()));
 		for (int i = 0; i < timesToPaint; i++) {
-			g2d.drawImage(sliderBackground, vertical ? 0 : i * this.sliderBackground.getWidth(),
+			g2d.drawImage(sliderBackground.get(), vertical ? 0 : i * this.sliderBackground.getWidth(),
 					vertical ? i * this.sliderBackground.getHeight() : 0, null);
 		}
-		g2d.drawImage(sliderBackground, this.getWidth() - this.sliderBackground.getWidth(),
+		g2d.drawImage(sliderBackground.get(), this.getWidth() - this.sliderBackground.getWidth(),
 				this.getHeight() - this.sliderBackground.getHeight(), null);
 		if (!indefinite) {
 			int x = 0;
@@ -116,7 +117,7 @@ public class RasterUISlider extends RasterUIComponent implements MouseListener, 
 			} else {
 				x += this.sliderPosition;
 			}
-			g2d.drawImage(pressed ? sliderButtonPressed : sliderButtonReleased, x + handleXOffset, y + handleYOffset, null);
+			g2d.drawImage((pressed ? sliderButtonPressed : sliderButtonReleased).get(), x + handleXOffset, y + handleYOffset, null);
 		}
 		g2d.dispose();
 		super.repaint();

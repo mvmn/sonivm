@@ -79,9 +79,11 @@ import x.mvmn.sonivm.prefs.PreferencesService;
 import x.mvmn.sonivm.ui.model.PlaybackQueueTableModel;
 import x.mvmn.sonivm.ui.retro.RetroUIEqualizerWindow;
 import x.mvmn.sonivm.ui.retro.RetroUIFactory;
+import x.mvmn.sonivm.ui.retro.RetroUIColorsDialog;
 import x.mvmn.sonivm.ui.retro.RetroUIMainWindow;
 import x.mvmn.sonivm.ui.retro.RetroUIPlayQueueTableModel;
 import x.mvmn.sonivm.ui.retro.RetroUIPlaylistWindow;
+import x.mvmn.sonivm.ui.retro.SkinAdjustmentService;
 import x.mvmn.sonivm.ui.retro.exception.WSZLoadingException;
 import x.mvmn.sonivm.ui.util.swing.SwingUtil;
 import x.mvmn.sonivm.util.Tuple2;
@@ -111,6 +113,9 @@ public class SonivmUI implements SonivmUIController, Consumer<Tuple2<Boolean, St
 	protected final EqualizerPresetService eqPresetService;
 
 	protected final RetroUIFactory retroUIFactory = new RetroUIFactory(); // TODO: inject
+
+	protected volatile SkinAdjustmentService skinAdjustmentService;
+	protected volatile RetroUIColorsDialog retroUIColorsDialog;
 
 	protected volatile TrayIcon sonivmTrayIcon;
 
@@ -150,6 +155,12 @@ public class SonivmUI implements SonivmUIController, Consumer<Tuple2<Boolean, St
 		this.eqPresetService = eqPresetService;
 		this.playQueueTableModel = playQueueTableModel;
 		this.retroUIPlayQueueTableModel = new RetroUIPlayQueueTableModel(this, playQueueTableModel);
+
+		// Restore the stored skin color adjustment before the first retro UI build, and persist
+		// every subsequent change. The factory picks the service up before construct() runs.
+		this.skinAdjustmentService = new SkinAdjustmentService(preferencesService.getSkinColorAdjustment());
+		this.skinAdjustmentService.addListener(adjustment -> preferencesService.setSkinColorAdjustment(adjustment));
+		this.retroUIFactory.setSkinAdjustmentService(skinAdjustmentService);
 	}
 
 	@PostConstruct
@@ -926,6 +937,14 @@ public class SonivmUI implements SonivmUIController, Consumer<Tuple2<Boolean, St
 				retroUIWindows.getA().setPlaylistToggleState(true);
 			}, false);
 		}
+	}
+
+	@Override
+	public void onShowRetroUIColorsDialog() {
+		if (retroUIColorsDialog == null) {
+			retroUIColorsDialog = new RetroUIColorsDialog(mainWindow, skinAdjustmentService);
+		}
+		retroUIColorsDialog.setVisible(true);
 	}
 
 	@Override

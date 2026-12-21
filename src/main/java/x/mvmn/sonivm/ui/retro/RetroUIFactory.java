@@ -81,10 +81,30 @@ public class RetroUIFactory {
 
 	private static final int SNAP_DISTANCE_PIXELS = 15;
 
+	private SkinAdjustmentService skinAdjustmentService;
+
+	public RetroUIFactory() {
+	}
+
+	public RetroUIFactory(SkinAdjustmentService skinAdjustmentService) {
+		this.skinAdjustmentService = skinAdjustmentService;
+	}
+
+	public void setSkinAdjustmentService(SkinAdjustmentService skinAdjustmentService) {
+		this.skinAdjustmentService = skinAdjustmentService;
+	}
+
 	public Tuple3<RetroUIMainWindow, RetroUIEqualizerWindow, RetroUIPlaylistWindow> construct(File winAmpSkinZipFile, JTable playlistTable)
 			throws WSZLoadingException {
 		Tuple3.Tuple3Builder<RetroUIMainWindow, RetroUIEqualizerWindow, RetroUIPlaylistWindow> resultBuilder = Tuple3
 				.<RetroUIMainWindow, RetroUIEqualizerWindow, RetroUIPlaylistWindow> builder();
+
+		if (skinAdjustmentService != null) {
+			// A rebuild disposes the previous windows; drop their adjusters so the registry only
+			// serves the windows being built now. New adjusters initialize from the service's
+			// current adjustment, so a skin switch keeps the active look.
+			skinAdjustmentService.clear();
+		}
 
 		ImageIO.setUseCache(false);
 		ZipFile skinZip = winAmpSkinZipFile != null ? new ZipFile(winAmpSkinZipFile) : null;
@@ -123,7 +143,7 @@ public class RetroUIFactory {
 
 		RasterGraphicsWindow mainWin = new RasterGraphicsWindow(275, 116, argbBackgroundImage, mainWindowTransparencyMask,
 				new RectanglePointRange(0, 0, 275, 16), new RectanglePointRange(255, 96, 275, 116),
-				new RectanglePointRange(264, 3, 264 + 9, 3 + 9));
+				new RectanglePointRange(264, 3, 264 + 9, 3 + 9), skinAdjustmentService);
 
 		BufferedImage titleBarBmp = ImageUtil.convert(loadImage(skinZip, "titlebar.bmp"), BufferedImage.TYPE_INT_ARGB);
 		BufferedImage mainWinTitleBarActive = ImageUtil.subImageOrBlank(titleBarBmp, 27, 0, 275, 14);
@@ -330,7 +350,7 @@ public class RetroUIFactory {
 		ImageUtil.drawOnto(eqArgbBackgroundImage, ImageUtil.subImageOrBlank(eqmainBmp, 0, 0, 275, 116), 0, 0);
 
 		RasterGraphicsWindow eqWin = new RasterGraphicsWindow(275, 116, eqArgbBackgroundImage, eqWindowTransparencyMask,
-				new RectanglePointRange(0, 0, 275, 16), null, new RectanglePointRange(264, 3, 264 + 9, 3 + 9));
+				new RectanglePointRange(0, 0, 275, 16), null, new RectanglePointRange(264, 3, 264 + 9, 3 + 9), skinAdjustmentService);
 
 		BufferedImage eqTitleBarBmp = ImageUtil.convert(loadImage(skinZip, "eqmain.bmp"), BufferedImage.TYPE_INT_ARGB);
 		BufferedImage eqTitleBarActive = ImageUtil.subImageOrBlank(eqTitleBarBmp, 0, 134, 275, 14);
@@ -524,7 +544,7 @@ public class RetroUIFactory {
 				plFrameTitleInactive, plFrameTopExtenderInactive, plFrameTopRightInactive, plFrameLeft, plFrameRight, plFrameBottomLeft,
 				plFrameBottomExtender, plFrameBottomExtenderBig, plFrameBottomRight, new RectanglePointRange(0, 0, 275, 16),
 				new RectanglePointRange(255, 96, 275, 116), new RectanglePointRange(264, 3, 264 + 9, 3 + 9), plSliderButtonActive,
-				plSliderButtonInactive);
+				plSliderButtonInactive, skinAdjustmentService);
 
 		resultBuilder.c(RetroUIPlaylistWindow.builder()
 				.window(plEditWin)

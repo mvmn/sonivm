@@ -36,7 +36,7 @@ public class RasterUITextComponent extends RasterUIComponent {
 			int y,
 			int rollTextOffset) {
 		super(parent, new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB), x, y);
-		this.image = super.image;
+		this.image = super.getImage();
 		this.originalWidth = width;
 		this.originalHeight = height;
 		this.backgroundColor = backgroundColor;
