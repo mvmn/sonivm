@@ -66,7 +66,7 @@ public class RasterFrameWindow extends RasterGraphicsWindow {
 	protected final SkinImage bottomExtender;
 	protected final SkinImage bottomSpecialExtender;
 	protected final SkinImage bottomRight;
-	protected final Color backgroundColor;
+	protected volatile Color backgroundColor;
 	protected final JComponent wrappedComponent;
 	protected final JComponent scrollingComponent;
 	@Getter // Have a getter to allow setting drag-n-drop handling externally
@@ -318,6 +318,21 @@ public class RasterFrameWindow extends RasterGraphicsWindow {
 	 * re-render per EDT pass, keeping continuous slider drags responsive.
 	 */
 	protected void onSkinAdjustmentChanged() {
+		scheduleSkinRender();
+	}
+
+	/**
+	 * Updates the frame's solid background color — a skin-derived color sampled from the skin's font
+	 * region — and schedules a coalesced re-render, so a new {@link x.mvmn.sonivm.ui.retro.ColorAdjustment}
+	 * becomes visible on the next EDT pass without rebuilding the window.
+	 */
+	public void setBackgroundColor(Color backgroundColor) {
+		this.backgroundColor = backgroundColor;
+		this.wrappedComponentScrollPane.getViewport().setBackground(backgroundColor);
+		scheduleSkinRender();
+	}
+
+	private void scheduleSkinRender() {
 		skinRenderPending = true;
 		SwingUtilities.invokeLater(() -> {
 			if (skinRenderPending) {

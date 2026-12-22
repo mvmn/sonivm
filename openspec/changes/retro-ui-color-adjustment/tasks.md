@@ -25,6 +25,12 @@
 
 - [ ] 5.1 Run the full suite and the end-to-end manual checklist spanning groups 1–4: identity default renders pixel-identically; hue/saturation/lightness/contrast each visibly adjust all skin-derived imagery consistently across every retro UI window (backgrounds, masks, button states, number strips); transparency preserved with no fringing; live drag stays responsive; playback unaffected; adjustment survives restart; a skin switch renders the new skin with the current adjustment; non-skin imagery (app icon, artwork, programmatic text/LED) is unchanged. Verify: `mvn test` green and every checklist item observed.
 
+## 6. Skin-derived UI colors (playlist + now-playing)
+
+- [x] 6.1 Extend the adjustment to skin-derived text/background colors: add `SkinImageProcessor.adjustColor` (single-color pipeline sharing the `adjustRgb` helper, alpha-preserving, identity no-op) and a per-build color-consumer registry on `SkinAdjustmentService` (`registerColorConsumer`, notified on change, cleared by `clear()` alongside the adjusters). Verify: unit tests cover identity/null, hue rotation, alpha preservation, exact agreement with the 1×1 image pipeline, consumer notification, and clearing on `clear()`; `mvn test` passes.
+- [x] 6.2 Add in-place color seams and the applier: `RasterFrameWindow.setBackgroundColor` (coalesced re-render), `RasterUITextComponent.setColors` (re-render), mutable `RetroUIPlaylistWindow.PlaylistColors.update`, and `SkinUIColorApplier`, which derives the adjusted set from the raw colors and pushes it into the playlist table/header/selection, panel widgets, frame background, now-playing text, and `PlaylistColors`. Verify: applier unit tests cover identity (base colors), adjusted (adjusted colors, distinct from base), and repeat-apply no-op; existing seam tests stay green.
+- [x] 6.3 Wire `RetroUIFactory`: derive raw (`base*`) text/playlist colors, apply the current adjustment at build time, and register one `SkinUIColorApplier` per build via `registerColorConsumer` so the playlist table, frame background, and now-playing text follow dialog changes live and are dropped on skin rebuild. Verify: `mvn compile` and the retro test suite green.
+
 ## Workflow follow-up
 
 - Review the change (`openspec verify` or a read-through) before archiving; archive only on explicit user request.

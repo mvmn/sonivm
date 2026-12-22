@@ -12,14 +12,16 @@ import java.util.function.Consumer;
  * never on each other.
  * <p>
  * {@link #setColorAdjustment} updates the current state, propagates the new parameters to every
- * registered adjuster (each firing its own owner callback on actual change), and notifies
- * additional listeners (e.g. the persistence hook that saves the adjustment on change).
+ * registered adjuster (each firing its own owner callback on actual change), notifies registered
+ * color consumers (skin-derived non-image colors, per-build), and notifies additional listeners
+ * (e.g. the persistence hook that saves the adjustment on change).
  */
 public final class SkinAdjustmentService {
 
 	private volatile ColorAdjustment current;
 	private final List<ImageAdjuster> adjusters = new CopyOnWriteArrayList<>();
 	private final List<Consumer<ColorAdjustment>> listeners = new CopyOnWriteArrayList<>();
+	private final List<Consumer<ColorAdjustment>> colorConsumers = new CopyOnWriteArrayList<>();
 
 	public SkinAdjustmentService(ColorAdjustment initial) {
 		this.current = initial != null ? initial : ColorAdjustment.identity();
@@ -47,6 +49,9 @@ public final class SkinAdjustmentService {
 		for (ImageAdjuster adjuster : adjusters) {
 			adjuster.setParams(p); // fires each owner's callback on actual change
 		}
+		for (Consumer<ColorAdjustment> colorConsumer : colorConsumers) {
+			colorConsumer.accept(p);
+		}
 		for (Consumer<ColorAdjustment> listener : listeners) {
 			listener.accept(p);
 		}
@@ -57,13 +62,27 @@ public final class SkinAdjustmentService {
 		listeners.add(listener);
 	}
 
+	/**
+	 * Registers a consumer for skin-derived UI colors that are not images — e.g. the text and
+	 * background colors sampled from the skin's font regions. Unlike {@link #addListener} listeners
+	 * (which live as long as the service), color consumers share the image adjusters' per-build
+	 * lifecycle and are dropped by {@link #clear} when the build they serve is disposed.
+	 */
+	public void registerColorConsumer(Consumer<ColorAdjustment> colorConsumer) {
+		colorConsumers.add(colorConsumer);
+	}
+
 	public void unregister(ImageAdjuster adjuster) {
 		adjusters.remove(adjuster);
 	}
 
-	/** Removes all registered adjusters — e.g. when a skin rebuild disposes the windows they serve. */
+	/**
+	 * Removes all registered adjusters and color consumers — e.g. when a skin rebuild disposes the
+	 * windows they serve.
+	 */
 	public void clear() {
 		adjusters.clear();
+		colorConsumers.clear();
 	}
 
 	public int getAdjusterCount() {

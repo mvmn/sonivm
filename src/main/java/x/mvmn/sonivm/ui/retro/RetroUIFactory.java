@@ -16,6 +16,7 @@ import java.io.File;
 import java.io.InputStream;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -34,6 +35,7 @@ import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -301,19 +303,27 @@ public class RetroUIFactory {
 
 		BufferedImage textBmp = loadImage(skinZip, "text.bmp");
 		BufferedImage textCharSpace = ImageUtil.subImageOrBlank(textBmp, 142, 0, 6, 6);
-		Color backgroundColor = ImageUtil.averageColor(textCharSpace, 0, 0, 6, 6);
+		Color baseBackgroundColor = ImageUtil.averageColor(textCharSpace, 0, 0, 6, 6);
 		BufferedImage textCharA = ImageUtil.subImageOrBlank(textBmp, 0, 0, 5, 6);
 		Color darkest = ImageUtil.findMinOrMaxColor(textCharA, 0, 0, 5, 6, false);
 		Color brightest = ImageUtil.findMinOrMaxColor(textCharA, 0, 0, 5, 6, true);
 
-		Color textColor;
-		int bgColorBrightness = backgroundColor.getRed() + backgroundColor.getGreen() + backgroundColor.getBlue();
+		Color baseTextColor;
+		int bgColorBrightness = baseBackgroundColor.getRed() + baseBackgroundColor.getGreen() + baseBackgroundColor.getBlue();
 		int darkestColorBrightness = darkest.getRed() + darkest.getGreen() + darkest.getBlue();
 		int brightestColorBrightness = brightest.getRed() + brightest.getGreen() + brightest.getBlue();
 		int darkDiff = Math.abs(bgColorBrightness - darkestColorBrightness);
 		int brightDiff = Math.abs(bgColorBrightness - brightestColorBrightness);
 
-		textColor = darkDiff > brightDiff ? darkest : brightest;
+		baseTextColor = darkDiff > brightDiff ? darkest : brightest;
+
+		// Skin-derived colors follow the active color adjustment so they shift the same way the skin imagery
+		// does. The raw (unadjusted) values are kept for the playlist derivation below and for re-derivation
+		// when the adjustment changes.
+		ColorAdjustment skinColorsAdjustment = skinAdjustmentService != null ? skinAdjustmentService.current()
+				: ColorAdjustment.identity();
+		Color backgroundColor = SkinImageProcessor.adjustColor(baseBackgroundColor, skinColorsAdjustment);
+		Color textColor = SkinImageProcessor.adjustColor(baseTextColor, skinColorsAdjustment);
 
 		RasterUITextComponent nowPlayingText = mainWin
 				.addComponent(window -> new RasterUITextComponent(mainWin, backgroundColor, textColor, 154, 10, 111, 25, 16));
@@ -459,37 +469,44 @@ public class RetroUIFactory {
 		// BufferedImage listBtnDivider = ImageUtil.subImageOrBlank(pleditBmp, 250, 111, divW, divH);
 
 		Wini plEditIni = loadIniFile(skinZip, "PLEDIT.TXT");
-		Color playlistTextColor = WinAmpSkinUtil.getColor(plEditIni, "Text", "Normal", textColor);
-		Color playlistBackgroundColor = WinAmpSkinUtil.getColor(plEditIni, "Text", "NormalBG", backgroundColor);
-		Color currentTrackTextColor = WinAmpSkinUtil.getColor(plEditIni, "Text", "Current",
-				SwingUtil.getColorBrightness(textColor) > 600 ? textColor.darker() : textColor.brighter());
-		Color selectionBackgroundColor = WinAmpSkinUtil.getColor(plEditIni, "Text", "SelectedBG", backgroundColor.brighter());
+		Color basePlaylistTextColor = WinAmpSkinUtil.getColor(plEditIni, "Text", "Normal", baseTextColor);
+		Color basePlaylistBackgroundColor = WinAmpSkinUtil.getColor(plEditIni, "Text", "NormalBG", baseBackgroundColor);
+		Color baseCurrentTrackTextColor = WinAmpSkinUtil.getColor(plEditIni, "Text", "Current",
+				SwingUtil.getColorBrightness(baseTextColor) > 600 ? baseTextColor.darker() : baseTextColor.brighter());
+		Color baseSelectionBackgroundColor = WinAmpSkinUtil.getColor(plEditIni, "Text", "SelectedBG", baseBackgroundColor.brighter());
 
-		if (SwingUtil.getColorDelta(playlistBackgroundColor, playlistTextColor) < 0.3) {
-			Color newPlaylistTextColor = SwingUtil.makeColorMoreDistant(playlistTextColor, playlistBackgroundColor, 80);
-			if (SwingUtil.getColorDelta(playlistBackgroundColor, newPlaylistTextColor) < 0.3) {
-				playlistBackgroundColor = SwingUtil.makeColorMoreDistant(playlistBackgroundColor, playlistTextColor, 80);
+		if (SwingUtil.getColorDelta(basePlaylistBackgroundColor, basePlaylistTextColor) < 0.3) {
+			Color newPlaylistTextColor = SwingUtil.makeColorMoreDistant(basePlaylistTextColor, basePlaylistBackgroundColor, 80);
+			if (SwingUtil.getColorDelta(basePlaylistBackgroundColor, newPlaylistTextColor) < 0.3) {
+				basePlaylistBackgroundColor = SwingUtil.makeColorMoreDistant(basePlaylistBackgroundColor, basePlaylistTextColor, 80);
 			} else {
-				playlistTextColor = newPlaylistTextColor;
+				basePlaylistTextColor = newPlaylistTextColor;
 			}
 		}
 
-		if (SwingUtil.getColorDelta(currentTrackTextColor, playlistTextColor) < 0.3) {
-			currentTrackTextColor = SwingUtil.makeColorMoreDistant(currentTrackTextColor, playlistTextColor, 80);
-			if (SwingUtil.getColorDelta(currentTrackTextColor, playlistBackgroundColor) < 0.3) {
-				currentTrackTextColor = SwingUtil.makeColorMoreDistant(currentTrackTextColor, playlistBackgroundColor, 80);
+		if (SwingUtil.getColorDelta(baseCurrentTrackTextColor, basePlaylistTextColor) < 0.3) {
+			baseCurrentTrackTextColor = SwingUtil.makeColorMoreDistant(baseCurrentTrackTextColor, basePlaylistTextColor, 80);
+			if (SwingUtil.getColorDelta(baseCurrentTrackTextColor, basePlaylistBackgroundColor) < 0.3) {
+				baseCurrentTrackTextColor = SwingUtil.makeColorMoreDistant(baseCurrentTrackTextColor, basePlaylistBackgroundColor, 80);
 			}
 		}
 
-		if (SwingUtil.getColorDelta(selectionBackgroundColor, playlistBackgroundColor) < 0.2) {
-			selectionBackgroundColor = SwingUtil.makeColorMoreDistant(selectionBackgroundColor, playlistBackgroundColor, 50);
+		if (SwingUtil.getColorDelta(baseSelectionBackgroundColor, basePlaylistBackgroundColor) < 0.2) {
+			baseSelectionBackgroundColor = SwingUtil.makeColorMoreDistant(baseSelectionBackgroundColor, basePlaylistBackgroundColor, 50);
 		}
-		if (SwingUtil.getColorDelta(selectionBackgroundColor, playlistTextColor) < 0.3) {
-			selectionBackgroundColor = SwingUtil.makeColorMoreDistant(selectionBackgroundColor, playlistTextColor, 80);
+		if (SwingUtil.getColorDelta(baseSelectionBackgroundColor, basePlaylistTextColor) < 0.3) {
+			baseSelectionBackgroundColor = SwingUtil.makeColorMoreDistant(baseSelectionBackgroundColor, basePlaylistTextColor, 80);
 		}
-		if (SwingUtil.getColorDelta(selectionBackgroundColor, playlistBackgroundColor) < 0.2) {
-			selectionBackgroundColor = SwingUtil.makeColorMoreDistant(selectionBackgroundColor, playlistBackgroundColor, 50);
+		if (SwingUtil.getColorDelta(baseSelectionBackgroundColor, basePlaylistBackgroundColor) < 0.2) {
+			baseSelectionBackgroundColor = SwingUtil.makeColorMoreDistant(baseSelectionBackgroundColor, basePlaylistBackgroundColor, 50);
 		}
+
+		// The playlist colors (raw, incl. INI overrides and contrast guarantees) follow the same adjustment
+		// as the skin imagery.
+		Color playlistTextColor = SkinImageProcessor.adjustColor(basePlaylistTextColor, skinColorsAdjustment);
+		Color playlistBackgroundColor = SkinImageProcessor.adjustColor(basePlaylistBackgroundColor, skinColorsAdjustment);
+		Color currentTrackTextColor = SkinImageProcessor.adjustColor(baseCurrentTrackTextColor, skinColorsAdjustment);
+		Color selectionBackgroundColor = SkinImageProcessor.adjustColor(baseSelectionBackgroundColor, skinColorsAdjustment);
 
 		playlistTable.setOpaque(true);
 		playlistTable.setBackground(playlistBackgroundColor);
@@ -528,13 +545,13 @@ public class RetroUIFactory {
 		JTabbedPane playlistTabs = new JTabbedPane(JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
 		plPanel.add(playlistTabs, BorderLayout.NORTH);
 		plPanel.add(searchPanel, BorderLayout.SOUTH);
-		Color playlistBackgroundColorFinal = playlistBackgroundColor;
-		Color playlistTextColorFinal = playlistTextColor;
-		Stream.of(playlistTabs, plPanel, searchPanel, playlistTable, lblSearch, lblMatches, tfSearch, btnSearchNextMatch, btnSearchPreviousMatch,
-				cbSearchFullPhrase, lblSearchMatchesCount, btnSearchClear).forEach(c -> {
-					c.setBackground(playlistBackgroundColorFinal);
-					c.setForeground(playlistTextColorFinal);
-				});
+		List<JComponent> playlistPanelComponents = Arrays.asList(playlistTabs, plPanel, searchPanel, playlistTable, lblSearch,
+				lblMatches, tfSearch, btnSearchNextMatch, btnSearchPreviousMatch, cbSearchFullPhrase, lblSearchMatchesCount,
+				btnSearchClear);
+		playlistPanelComponents.forEach(c -> {
+			c.setBackground(playlistBackgroundColor);
+			c.setForeground(playlistTextColor);
+		});
 
 		JScrollPane playListScrollPane = new JScrollPane(playlistTable);
 		plPanel.add(playListScrollPane, BorderLayout.CENTER);
@@ -546,16 +563,18 @@ public class RetroUIFactory {
 				new RectanglePointRange(255, 96, 275, 116), new RectanglePointRange(264, 3, 264 + 9, 3 + 9), plSliderButtonActive,
 				plSliderButtonInactive, skinAdjustmentService);
 
+		RetroUIPlaylistWindow.PlaylistColors playlistColors = RetroUIPlaylistWindow.PlaylistColors.builder()
+				.backgroundColor(backgroundColor)
+				.selectionBackgroundColor(selectionBackgroundColor)
+				.textColor(textColor)
+				.currentTrackTextColor(currentTrackTextColor)
+				.build();
+
 		resultBuilder.c(RetroUIPlaylistWindow.builder()
 				.window(plEditWin)
 				.playlistTable(playlistTable)
 				.tabsPlaylists(playlistTabs)
-				.playlistColors(RetroUIPlaylistWindow.PlaylistColors.builder()
-						.backgroundColor(backgroundColor)
-						.selectionBackgroundColor(selectionBackgroundColor)
-						.textColor(textColor)
-						.currentTrackTextColor(currentTrackTextColor)
-						.build())
+				.playlistColors(playlistColors)
 				.retroUISearchInput(tfSearch)
 				.retroUISearchMatchCountLabel(lblSearchMatchesCount)
 				.retroUISearchClearButton(btnSearchClear)
@@ -563,6 +582,15 @@ public class RetroUIFactory {
 				.retroUISearchPrevMatchButton(btnSearchPreviousMatch)
 				.retroUISerchCheckboxFullPhrase(cbSearchFullPhrase)
 				.build());
+
+		// The playlist table, the frame background and the now-playing text consume skin-derived colors;
+		// register an applier so they follow adjustment changes in place. It shares the image adjusters'
+		// per-build lifecycle (dropped on rebuild via the service's clear()).
+		if (skinAdjustmentService != null) {
+			skinAdjustmentService.registerColorConsumer(new SkinUIColorApplier(baseBackgroundColor, baseTextColor,
+					basePlaylistTextColor, basePlaylistBackgroundColor, baseCurrentTrackTextColor, baseSelectionBackgroundColor,
+					playlistTable, playlistPanelComponents, plEditWin, nowPlayingText, playlistColors)::onAdjustmentChanged);
+		}
 		//////////////////// //////////////////// //////////////////// //////////////////// ////////////////////
 
 		BiPredicate<RectLocationAndSize, RectLocationAndSize> areAdjacent = (w1, w2) -> w1.getLeft() == w2.getRight()

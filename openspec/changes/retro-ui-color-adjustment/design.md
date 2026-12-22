@@ -26,7 +26,7 @@ See proposal.md — Why. The relevant current state (verified in code):
 - No changes to skin loading formats (ZIP/WSZ/BMP parsing) or the skin-swap rebuild path.
 - No per-image or per-window adjustments — one global adjustment.
 - No presets, saved profiles, or per-skin adjustment memory (possible follow-ups).
-- No adjustment of non-skin imagery (app icon, artwork, programmatic text/LED graphics).
+- No adjustment of non-skin imagery (app icon, artwork). Programmatically rendered text/LED canvases are never recolored as imagery, but the skin-derived colors they consume (playlist, now-playing text/background) do follow the adjustment — see Decision 8.
 - No new dependencies, no UI framework changes, no EDT-blocking work.
 
 ## Decisions
@@ -66,6 +66,10 @@ Components hold `SkinImage` and `getImage()` delegates to it; the window paints 
 ### 7. Persistence through `PreferencesService`, restored before first build
 
 Follows the existing `lookAndFeel`/`eqGain` pattern: `getSkinColorAdjustment`/`setSkinColorAdjustment` (four ints), saved on change, loaded at startup **before** the first UI build so the stored look applies from the first frame (spec: no unadjusted flash). Stale/missing key → identity.
+
+### 8. Skin-derived text/background colors ride the same pipeline through a per-build applier
+
+The playlist table, the playlist frame background, and the now-playing (scrolling) text consume colors sampled from the skin's font regions and read from the playlist INI — not imagery, so the `SkinImage`/`ImageAdjuster` seam does not reach them. Rather than a second adjustment mechanism, `SkinImageProcessor.adjustColor` applies the exact same HSL+contrast steps to a single `Color` (shared `adjustRgb` helper, alpha preserved), so colors shift identically to pixels. `SkinUIColorApplier` holds the raw (`base*`) colors plus references to the affected widgets, derives the adjusted set on demand, and pushes it in place: table/header/selection + panel widgets, `RasterFrameWindow.setBackgroundColor` (coalesced re-render), `RasterUITextComponent.setColors` (re-render), and a mutable `PlaylistColors.update` read by the current-track renderer. The factory registers one applier per build via `SkinAdjustmentService.registerColorConsumer`; that registry shares the adjusters' per-build lifecycle (cleared by `clear()` on rebuild), so a skin swap never leaves a stale applier. Derivation (darkest-vs-brightest choice, INI overrides, contrast guarantees) still runs on the raw colors; only the final set is adjusted, so the guarantee logic is unchanged and adjustments never compound.
 
 ## Risks / Trade-offs
 

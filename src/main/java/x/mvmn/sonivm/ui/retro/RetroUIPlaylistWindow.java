@@ -61,18 +61,32 @@ public class RetroUIPlaylistWindow {
 	@Builder
 	public static class PlaylistColors {
 		@Getter
-		protected final Color backgroundColor;
+		protected volatile Color backgroundColor;
 		@Getter
-		protected final Color textColor;
+		protected volatile Color textColor;
 		@Getter
-		protected final Color currentTrackTextColor;
+		protected volatile Color currentTrackTextColor;
 		@Getter
-		protected final Color selectionBackgroundColor;
+		protected volatile Color selectionBackgroundColor;
+
+		/**
+		 * Updates the color set in place, so the current-track renderer (which reads these values at paint
+		 * time) picks up a new {@link x.mvmn.sonivm.ui.retro.ColorAdjustment} without replacing the holder.
+		 */
+		public void update(Color backgroundColor, Color textColor, Color currentTrackTextColor, Color selectionBackgroundColor) {
+			this.backgroundColor = backgroundColor;
+			this.textColor = textColor;
+			this.currentTrackTextColor = currentTrackTextColor;
+			this.selectionBackgroundColor = selectionBackgroundColor;
+		}
 	}
 
 	public void scrollToTrack(int rowNumber) {
 		if (rowNumber > -1) {
-			this.tabsPlaylists.setSelectedIndex(((RetroUIPlayQueueTableModel)playlistTable.getModel()).getCurrentPlayingQueue());
+			int currentPlayingQueue = ((RetroUIPlayQueueTableModel)playlistTable.getModel()).getCurrentPlayingQueue();
+			if (currentPlayingQueue > -1 && currentPlayingQueue < this.tabsPlaylists.getTabCount()) {
+				this.tabsPlaylists.setSelectedIndex(currentPlayingQueue);
+			}
 			this.playlistTable.scrollRectToVisible(new Rectangle(playlistTable.getCellRect(rowNumber, 0, true)));
 		}
 	}

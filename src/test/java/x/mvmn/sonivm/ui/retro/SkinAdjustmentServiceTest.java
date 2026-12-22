@@ -116,4 +116,39 @@ class SkinAdjustmentServiceTest {
 		assertEquals(0, callbacks.get());
 		assertEquals(0, service.getAdjusterCount());
 	}
+
+	@Test
+	void colorConsumersAreNotifiedOnChange() {
+		SkinAdjustmentService service = new SkinAdjustmentService(ColorAdjustment.identity());
+		List<ColorAdjustment> received = new ArrayList<>();
+		service.registerColorConsumer(received::add);
+
+		ColorAdjustment next = new ColorAdjustment(10, 20, 30, 40);
+		service.setColorAdjustment(next);
+		assertEquals(1, received.size());
+		assertEquals(next, received.get(0));
+	}
+
+	@Test
+	void clearRemovesColorConsumers() {
+		SkinAdjustmentService service = new SkinAdjustmentService(ColorAdjustment.identity());
+		AtomicInteger notifications = new AtomicInteger();
+		service.registerColorConsumer(adjustment -> notifications.incrementAndGet());
+
+		service.clear();
+		service.setColorAdjustment(new ColorAdjustment(90, 0, 0, 0));
+		assertEquals(0, notifications.get());
+	}
+
+	@Test
+	void unregisteringAnAdjusterKeepsColorConsumers() {
+		SkinAdjustmentService service = new SkinAdjustmentService(ColorAdjustment.identity());
+		AtomicInteger notifications = new AtomicInteger();
+		ImageAdjuster adjuster = service.register(image(), null);
+		service.registerColorConsumer(adjustment -> notifications.incrementAndGet());
+
+		service.unregister(adjuster);
+		service.setColorAdjustment(new ColorAdjustment(45, 0, 0, 0));
+		assertEquals(1, notifications.get());
+	}
 }

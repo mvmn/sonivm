@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the runtime color-adjustment behavior of the retro UI: how skin imagery is adjusted (hue, saturation, lightness, contrast), how adjustments preview live while the user drags sliders, and how the chosen adjustment is persisted across sessions.
+Defines the runtime color-adjustment behavior of the retro UI: how skin imagery and skin-derived text/background colors are adjusted (hue, saturation, lightness, contrast), how adjustments preview live while the user drags sliders, and how the chosen adjustment is persisted across sessions.
 
 ## ADDED Requirements
 
@@ -49,6 +49,20 @@ The system SHALL apply the current color adjustment to all imagery derived from 
 
 - **WHEN** an adjustment is applied
 - **THEN** sprites cut from the same sheet (button released/pressed states, title bar active/inactive variants, digit strips) and the windows' transparency masks are adjusted consistently, so no mismatched pieces appear
+
+### Requirement: Skin-derived UI colors
+
+The system SHALL apply the current color adjustment to text and background colors derived from skin files — including colors sampled from the skin's font/text regions and colors read from the skin's playlist definitions — updating them in place across the playlist table, the playlist window frame background, and the now-playing (scrolling track name) text without rebuilding windows.
+
+#### Scenario: Playlist and now-playing colors follow the adjustment
+
+- **WHEN** the adjustment is changed
+- **THEN** the playlist table's text, background, selection, and header colors, the playlist window frame background, and the now-playing text's background and font colors update to their adjusted values in place, with windows keeping their position, size, and open/closed state
+
+#### Scenario: Colors use the same pipeline as imagery
+
+- **WHEN** an adjustment is applied
+- **THEN** skin-derived text and background colors are transformed by the same hue, saturation, lightness, and contrast steps as skin imagery, so they stay visually consistent with the adjusted skin
 
 ### Requirement: Live Preview
 
@@ -104,12 +118,12 @@ The system SHALL persist the user's color adjustment across application restarts
 
 ### Requirement: Adjustment Scope Boundary
 
-The system SHALL limit color adjustment to imagery derived from skin files, leaving non-skin imagery unchanged, and SHALL apply the current adjustment to newly loaded skins.
+The system SHALL limit color adjustment to imagery and colors derived from skin files, leaving non-skin imagery unchanged, and SHALL apply the current adjustment to newly loaded skins.
 
 #### Scenario: Non-skin imagery is unaffected
 
 - **WHEN** an adjustment is applied
-- **THEN** the application icon, track artwork, and programmatically rendered text and indicator graphics render unchanged
+- **THEN** the application icon and track artwork render unchanged, and programmatically rendered text and indicator graphics are not recolored as skin imagery
 
 #### Scenario: Skin switch keeps the adjustment
 

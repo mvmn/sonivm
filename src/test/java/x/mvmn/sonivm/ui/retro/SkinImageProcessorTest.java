@@ -2,8 +2,11 @@ package x.mvmn.sonivm.ui.retro;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Color;
 import java.awt.image.BufferedImage;
 
 import org.junit.jupiter.api.Test;
@@ -161,5 +164,49 @@ class SkinImageProcessorTest {
 		for (int i = 0; i < pixels.length; i++) {
 			assertEquals(alphaOf(pixels[i]), alphaOf(result[i]), "alpha of pixel " + i);
 		}
+	}
+
+	@Test
+	void adjustColorIdentityReturnsSameColor() {
+		Color color = new Color(0x123456);
+		assertSame(color, SkinImageProcessor.adjustColor(color, ColorAdjustment.identity()));
+		assertSame(color, SkinImageProcessor.adjustColor(color, null));
+	}
+
+	@Test
+	void adjustColorNullColorReturnsNull() {
+		assertNull(SkinImageProcessor.adjustColor(null, new ColorAdjustment(30, 30, 30, 30)));
+	}
+
+	@Test
+	void adjustColorMatchesImagePipeline() {
+		ColorAdjustment adjustment = new ColorAdjustment(120, -40, 25, 60);
+		int[] argbs = { 0xFFFF0000, 0x8000FF00, 0xFF123456, 0x40ABCDEF, 0xFF808080 };
+		for (int argb : argbs) {
+			Color color = new Color(argb, true);
+			Color adjusted = SkinImageProcessor.adjustColor(color, adjustment);
+			BufferedImage onePixel = imageOf(1, 1, argb);
+			int pipelinePixel = pixelsOf(SkinImageProcessor.adjust(onePixel, adjustment))[0];
+			assertEquals(pipelinePixel, adjusted.getRGB(),
+					"adjustColor must match the image pipeline for 0x" + Integer.toHexString(argb));
+		}
+	}
+
+	@Test
+	void adjustColorRotatesHue() {
+		Color red = new Color(0xFF0000);
+		Color rotated = SkinImageProcessor.adjustColor(red, new ColorAdjustment(120, 0, 0, 0));
+		assertEquals(0, rotated.getRed(), 2);
+		assertEquals(255, rotated.getGreen(), 2);
+		assertEquals(0, rotated.getBlue(), 2);
+	}
+
+	@Test
+	void adjustColorPreservesAlpha() {
+		Color partial = new Color(0x80FF0000, true);
+		Color adjusted = SkinImageProcessor.adjustColor(partial, new ColorAdjustment(120, 0, 0, 50));
+		assertEquals(0x80, adjusted.getAlpha());
+		assertEquals(0, adjusted.getRed(), 2);
+		assertEquals(255, adjusted.getGreen(), 2);
 	}
 }
