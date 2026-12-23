@@ -41,6 +41,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
@@ -79,9 +80,11 @@ import x.mvmn.sonivm.prefs.PreferencesService;
 import x.mvmn.sonivm.ui.model.PlaybackQueueTableModel;
 import x.mvmn.sonivm.ui.retro.RetroUIEqualizerWindow;
 import x.mvmn.sonivm.ui.retro.RetroUIFactory;
+import x.mvmn.sonivm.ui.retro.RetroUIColorsDialog;
 import x.mvmn.sonivm.ui.retro.RetroUIMainWindow;
 import x.mvmn.sonivm.ui.retro.RetroUIPlayQueueTableModel;
 import x.mvmn.sonivm.ui.retro.RetroUIPlaylistWindow;
+import x.mvmn.sonivm.ui.retro.SkinAdjustmentService;
 import x.mvmn.sonivm.ui.retro.exception.WSZLoadingException;
 import x.mvmn.sonivm.ui.util.swing.SwingUtil;
 import x.mvmn.sonivm.util.Tuple2;
@@ -112,10 +115,14 @@ public class SonivmUI implements SonivmUIController, Consumer<Tuple2<Boolean, St
 
 	protected final RetroUIFactory retroUIFactory = new RetroUIFactory(); // TODO: inject
 
+	protected volatile SkinAdjustmentService skinAdjustmentService;
+	protected volatile RetroUIColorsDialog retroUIColorsDialog;
+
 	protected volatile TrayIcon sonivmTrayIcon;
 
 	@Getter
 	protected volatile Tuple3<RetroUIMainWindow, RetroUIEqualizerWindow, RetroUIPlaylistWindow> retroUIWindows;
+	private volatile boolean retroUIPlaylistTabsRefreshing;
 	protected volatile boolean retroUIShowRemainingTime = false;
 	protected volatile List<Integer> retroUISearchMatchedRows = Collections.emptyList();
 	protected volatile int currentRetroUISearchMatch = -1;
@@ -150,6 +157,12 @@ public class SonivmUI implements SonivmUIController, Consumer<Tuple2<Boolean, St
 		this.eqPresetService = eqPresetService;
 		this.playQueueTableModel = playQueueTableModel;
 		this.retroUIPlayQueueTableModel = new RetroUIPlayQueueTableModel(this, playQueueTableModel);
+
+		// Restore the stored skin color adjustment before the first retro UI build, and persist
+		// every subsequent change. The factory picks the service up before construct() runs.
+		this.skinAdjustmentService = new SkinAdjustmentService(preferencesService.getSkinColorAdjustment());
+		this.skinAdjustmentService.addListener(adjustment -> preferencesService.setSkinColorAdjustment(adjustment));
+		this.retroUIFactory.setSkinAdjustmentService(skinAdjustmentService);
 	}
 
 	@PostConstruct
@@ -292,18 +305,50 @@ public class SonivmUI implements SonivmUIController, Consumer<Tuple2<Boolean, St
 			});
 			setIconImageOnRetroUIWindows();
 
-			for (int i = 0; i < playbackQueueService.getQueuesCount(); i++) {
-				retroUIWindows.getC().getTabsPlaylists().addTab(playbackQueueService.getQueueName(i), new JLabel());
-			}
-			retroUIWindows.getC().getTabsPlaylists().addChangeListener(new ChangeListener() {
-				@Override
-				public void stateChanged(ChangeEvent e) {
-					int idx = retroUIWindows.getC().getTabsPlaylists().getSelectedIndex();
-					playbackQueueService.setCurrentlyViewedQueue(idx);
-				}
-			});
+			setupRetroUIPlaylistTabs();
 		} catch (WSZLoadingException e) {
 			LOGGER.log(Level.SEVERE, "Failed to cosntruct UI from WinAmp skin: " + retroUISkin, e);
+		}
+	}
+
+	/**
+	 * Populates the retro playlist window's play-queue tabs from the current queue state, selects the
+	 * viewed queue's tab, and wires the tab-change listener. Called whenever a retro UI is (re)built
+	 * (at startup and on skin change) so the tabs never lag behind the play queues; a rebuilt window
+	 * starts with an empty tabbed pane.
+	 */
+	protected void setupRetroUIPlaylistTabs() {
+		refreshRetroUIPlaylistTabs();
+		retroUIWindows.getC().getTabsPlaylists().addChangeListener(new ChangeListener() {
+			@Override
+			public void stateChanged(ChangeEvent e) {
+				if (retroUIPlaylistTabsRefreshing) {
+					return;
+				}
+				int idx = retroUIWindows.getC().getTabsPlaylists().getSelectedIndex();
+				playbackQueueService.setCurrentlyViewedQueue(idx);
+			}
+		});
+	}
+
+	/**
+	 * Rebuilds the retro playlist window's queue tabs to match the current queue list and re-selects the
+	 * viewed queue's tab. Used at (re)build time and when queues are added/removed/renamed at runtime.
+	 * Tab changes are suppressed while rebuilding so intermediate selections are never echoed back into
+	 * the queue service (which would reset the viewed queue mid-rebuild).
+	 */
+	protected void refreshRetroUIPlaylistTabs() {
+		JTabbedPane tabs = retroUIWindows.getC().getTabsPlaylists();
+		retroUIPlaylistTabsRefreshing = true;
+		try {
+			tabs.removeAll();
+			for (int i = 0; i < playbackQueueService.getQueuesCount(); i++) {
+				tabs.addTab(playbackQueueService.getQueueName(i), new JLabel());
+			}
+			int viewedQueue = Math.min(Math.max(playbackQueueService.getCurrentlyViewedQueue(), 0), tabs.getTabCount() - 1);
+			tabs.setSelectedIndex(viewedQueue);
+		} finally {
+			retroUIPlaylistTabsRefreshing = false;
 		}
 	}
 
@@ -929,6 +974,14 @@ public class SonivmUI implements SonivmUIController, Consumer<Tuple2<Boolean, St
 	}
 
 	@Override
+	public void onShowRetroUIColorsDialog() {
+		if (retroUIColorsDialog == null) {
+			retroUIColorsDialog = new RetroUIColorsDialog(mainWindow, skinAdjustmentService);
+		}
+		retroUIColorsDialog.setVisible(true);
+	}
+
+	@Override
 	public void onRetroUiSkinChange(String skinFileName) {
 		try {
 			Tuple3<RetroUIMainWindow, RetroUIEqualizerWindow, RetroUIPlaylistWindow> newRetroUi;
@@ -961,6 +1014,7 @@ public class SonivmUI implements SonivmUIController, Consumer<Tuple2<Boolean, St
 				destroyRetroUIWindows();
 			}
 			this.retroUIWindows = newRetroUi;
+			setupRetroUIPlaylistTabs();
 			restoreRetroUIWindowsState();
 			retroUIRegHandlerAndUpdateState();
 			if (playlistScrollPosition != null) {
@@ -1321,15 +1375,18 @@ public class SonivmUI implements SonivmUIController, Consumer<Tuple2<Boolean, St
 	@Override
 	public void onQueueAdd() {
 		playbackController.onQueueAdd();
+		refreshRetroUIPlaylistTabs();
 	}
 
 	@Override
 	public void onQueueRemove() {
 		playbackController.onQueueRemove();
+		refreshRetroUIPlaylistTabs();
 	}
 	
 	@Override
 	public void onQueueRename(int index) {
-		playbackController.onQueueRename(index);	
+		playbackController.onQueueRename(index);
+		refreshRetroUIPlaylistTabs();
 	}
 }

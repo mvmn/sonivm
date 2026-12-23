@@ -6,9 +6,12 @@ import java.awt.event.MouseMotionListener;
 import java.awt.image.BufferedImage;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import x.mvmn.sonivm.ui.retro.SkinAdjustmentService;
+import x.mvmn.sonivm.ui.retro.SkinImage;
+
 public class RasterUIComponent implements MouseListener, MouseMotionListener {
 
-	protected final BufferedImage image;
+	protected final SkinImage image;
 	protected final RasterGraphicsWindow parent;
 	protected volatile int x = 0;
 	protected volatile int y = 0;
@@ -18,19 +21,27 @@ public class RasterUIComponent implements MouseListener, MouseMotionListener {
 	protected final CopyOnWriteArrayList<Runnable> listerens = new CopyOnWriteArrayList<>();
 	protected final CopyOnWriteArrayList<Runnable> doubleClickListeners = new CopyOnWriteArrayList<>();
 
-	public RasterUIComponent(RasterGraphicsWindow parent, BufferedImage image) {
+	public RasterUIComponent(RasterGraphicsWindow parent, SkinImage image) {
 		this.parent = parent;
 		this.image = image;
 	}
 
-	public RasterUIComponent(RasterGraphicsWindow parent, BufferedImage image, int x, int y) {
+	public RasterUIComponent(RasterGraphicsWindow parent, BufferedImage image) {
+		this(parent, SkinImage.of(image));
+	}
+
+	public RasterUIComponent(RasterGraphicsWindow parent, SkinImage image, int x, int y) {
 		this(parent, image);
 		this.x = x;
 		this.y = y;
 	}
 
+	public RasterUIComponent(RasterGraphicsWindow parent, BufferedImage image, int x, int y) {
+		this(parent, SkinImage.of(image), x, y);
+	}
+
 	public BufferedImage getImage() {
-		return image;
+		return image.get();
 	}
 
 	public int getX() {
@@ -55,6 +66,25 @@ public class RasterUIComponent implements MouseListener, MouseMotionListener {
 
 	public int getHeight() {
 		return image.getHeight();
+	}
+
+	/**
+	 * Wraps a skin-derived input image for this component: when the parent window has a
+	 * {@link x.mvmn.sonivm.ui.retro.SkinAdjustmentService}, the image is registered with it —
+	 * adjusted pixels are fetched at paint time and the owner repaints when the adjustment
+	 * changes. Without a service the image is wrapped raw, preserving today's identity behavior.
+	 */
+	protected SkinImage registerSkinImage(BufferedImage raw) {
+		SkinAdjustmentService service = parent != null ? parent.getAdjustmentService() : null;
+		return service != null ? service.register(raw, this::repaint) : SkinImage.of(raw);
+	}
+
+	protected SkinImage[] registerSkinImages(BufferedImage[] raws) {
+		SkinImage[] registered = new SkinImage[raws.length];
+		for (int i = 0; i < raws.length; i++) {
+			registered[i] = registerSkinImage(raws[i]);
+		}
+		return registered;
 	}
 
 	protected boolean inComponentRange(int parentX, int parentY) {

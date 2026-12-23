@@ -22,6 +22,8 @@ public interface SonivmUIController {
 
 	void onShowRetroUIPlaylistWindow();
 
+	void onShowRetroUIColorsDialog();
+
 	void onPreviousTrack();
 
 	void onPlayPause();

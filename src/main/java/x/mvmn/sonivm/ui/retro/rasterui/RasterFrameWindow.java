@@ -11,11 +11,14 @@ import java.awt.image.BufferedImage;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import javax.swing.plaf.ScrollBarUI;
 
 import lombok.Getter;
+import x.mvmn.sonivm.ui.retro.SkinAdjustmentService;
+import x.mvmn.sonivm.ui.retro.SkinImage;
 import x.mvmn.sonivm.ui.util.swing.ImageUtil;
 import x.mvmn.sonivm.ui.util.swing.RectanglePointRange;
 
@@ -49,21 +52,21 @@ public class RasterFrameWindow extends RasterGraphicsWindow {
 	protected final int widthAfterExtension;
 	protected final int heightAfterExtension;
 
-	protected final BufferedImage topLeftActive;
-	protected final BufferedImage titleActive;
-	protected final BufferedImage topExtenderActive;
-	protected final BufferedImage topRightActive;
-	protected final BufferedImage topLeft;
-	protected final BufferedImage title;
-	protected final BufferedImage topExtender;
-	protected final BufferedImage topRight;
-	protected final BufferedImage left;
-	protected final BufferedImage right;
-	protected final BufferedImage bottomLeft;
-	protected final BufferedImage bottomExtender;
-	protected final BufferedImage bottomSpecialExtender;
-	protected final BufferedImage bottomRight;
-	protected final Color backgroundColor;
+	protected final SkinImage topLeftActive;
+	protected final SkinImage titleActive;
+	protected final SkinImage topExtenderActive;
+	protected final SkinImage topRightActive;
+	protected final SkinImage topLeft;
+	protected final SkinImage title;
+	protected final SkinImage topExtender;
+	protected final SkinImage topRight;
+	protected final SkinImage left;
+	protected final SkinImage right;
+	protected final SkinImage bottomLeft;
+	protected final SkinImage bottomExtender;
+	protected final SkinImage bottomSpecialExtender;
+	protected final SkinImage bottomRight;
+	protected volatile Color backgroundColor;
 	protected final JComponent wrappedComponent;
 	protected final JComponent scrollingComponent;
 	@Getter // Have a getter to allow setting drag-n-drop handling externally
@@ -97,10 +100,12 @@ public class RasterFrameWindow extends RasterGraphicsWindow {
 			RectanglePointRange resizeZone,
 			RectanglePointRange closeZone,
 			BufferedImage sliderButtonPressed,
-			BufferedImage sliderButtonReleased) {
+			BufferedImage sliderButtonReleased,
+			SkinAdjustmentService adjustmentService) {
 		super(baseWidth, baseHeight, new BufferedImage(baseWidth, baseHeight, BufferedImage.TYPE_INT_ARGB), dragZone, resizeZone,
 				closeZone);
-		this.backgroundImage = super.backgroundImage;
+		this.adjustmentService = adjustmentService;
+		this.backgroundImage = super.backgroundImage.get();
 		// this.initialWidth = initialWidth;
 		// this.initialHeight = initialHeight;
 
@@ -116,20 +121,20 @@ public class RasterFrameWindow extends RasterGraphicsWindow {
 		this.widthAfterExtension = right.getWidth();
 		this.heightAfterExtension = bottomLeft.getHeight();
 
-		this.topLeftActive = topLeftActive;
-		this.titleActive = titleActive;
-		this.topExtenderActive = topExtenderActive;
-		this.topRightActive = topRightActive;
-		this.topLeft = topLeft;
-		this.title = title;
-		this.topExtender = topExtender;
-		this.topRight = topRight;
-		this.left = left;
-		this.right = right;
-		this.bottomLeft = bottomLeft;
-		this.bottomExtender = bottomExtender;
-		this.bottomSpecialExtender = bottomSpecialExtender;
-		this.bottomRight = bottomRight;
+		this.topLeftActive = registerSkinImage(topLeftActive, this::onSkinAdjustmentChanged);
+		this.titleActive = registerSkinImage(titleActive, this::onSkinAdjustmentChanged);
+		this.topExtenderActive = registerSkinImage(topExtenderActive, this::onSkinAdjustmentChanged);
+		this.topRightActive = registerSkinImage(topRightActive, this::onSkinAdjustmentChanged);
+		this.topLeft = registerSkinImage(topLeft, this::onSkinAdjustmentChanged);
+		this.title = registerSkinImage(title, this::onSkinAdjustmentChanged);
+		this.topExtender = registerSkinImage(topExtender, this::onSkinAdjustmentChanged);
+		this.topRight = registerSkinImage(topRight, this::onSkinAdjustmentChanged);
+		this.left = registerSkinImage(left, this::onSkinAdjustmentChanged);
+		this.right = registerSkinImage(right, this::onSkinAdjustmentChanged);
+		this.bottomLeft = registerSkinImage(bottomLeft, this::onSkinAdjustmentChanged);
+		this.bottomExtender = registerSkinImage(bottomExtender, this::onSkinAdjustmentChanged);
+		this.bottomSpecialExtender = registerSkinImage(bottomSpecialExtender, this::onSkinAdjustmentChanged);
+		this.bottomRight = registerSkinImage(bottomRight, this::onSkinAdjustmentChanged);
 
 		this.sliderButtonPressed = sliderButtonPressed;
 		this.sliderButtonReleased = sliderButtonReleased;
@@ -224,13 +229,14 @@ public class RasterFrameWindow extends RasterGraphicsWindow {
 		int actualWindowWidth = initialWidth + 25 * widthExtension;
 		for (int i = 0; i < heightExtension + 2; i++) {
 			int yOffset = heightExtenderHeight * i + topLeft.getHeight();
-			ImageUtil.drawOnto(this.backgroundImage, left, 0, yOffset);
-			ImageUtil.drawOnto(this.backgroundImage, right, actualWindowWidth - right.getWidth(), yOffset);
+			ImageUtil.drawOnto(this.backgroundImage, left.get(), 0, yOffset);
+			ImageUtil.drawOnto(this.backgroundImage, right.get(), actualWindowWidth - right.getWidth(), yOffset);
 		}
 
 		int bottomLineYOffset = heightExtenderHeight * (heightExtension + 2) + topLeft.getHeight();
-		ImageUtil.drawOnto(this.backgroundImage, this.bottomLeft, 0, bottomLineYOffset);
-		ImageUtil.drawOnto(this.backgroundImage, this.bottomRight, actualWindowWidth - this.bottomRight.getWidth(), bottomLineYOffset);
+		ImageUtil.drawOnto(this.backgroundImage, this.bottomLeft.get(), 0, bottomLineYOffset);
+		ImageUtil.drawOnto(this.backgroundImage, this.bottomRight.get(), actualWindowWidth - this.bottomRight.getWidth(),
+				bottomLineYOffset);
 
 		if (widthExtension > 0) {
 			drawBottomWidthExtension(actualWindowWidth, bottomLineYOffset);
@@ -238,10 +244,10 @@ public class RasterFrameWindow extends RasterGraphicsWindow {
 	}
 
 	protected void renderTitleBar() {
-		BufferedImage topLeft;
-		BufferedImage widthExtender;
-		BufferedImage title;
-		BufferedImage topRight;
+		SkinImage topLeft;
+		SkinImage widthExtender;
+		SkinImage title;
+		SkinImage topRight;
 		if (!active) {
 			topLeft = this.topLeft;
 			widthExtender = this.topExtender;
@@ -254,14 +260,14 @@ public class RasterFrameWindow extends RasterGraphicsWindow {
 			topRight = this.topRightActive;
 		}
 
-		ImageUtil.drawOnto(this.backgroundImage, topLeft, 0, 0);
+		ImageUtil.drawOnto(this.backgroundImage, topLeft.get(), 0, 0);
 		int offset = topLeft.getWidth();
 		int numOfExtenderHalves = 5 + widthExtension;
 		offset = drawTitleExtensions(numOfExtenderHalves, offset, widthExtender, false);
-		ImageUtil.drawOnto(this.backgroundImage, title, offset, 0);
+		ImageUtil.drawOnto(this.backgroundImage, title.get(), offset, 0);
 		offset += title.getWidth();
 		offset = drawTitleExtensions(numOfExtenderHalves, offset, widthExtender, true);
-		ImageUtil.drawOnto(this.backgroundImage, topRight, offset, 0);
+		ImageUtil.drawOnto(this.backgroundImage, topRight.get(), offset, 0);
 	}
 
 	@Override
@@ -281,28 +287,60 @@ public class RasterFrameWindow extends RasterGraphicsWindow {
 	private void drawBottomWidthExtension(int actualWindowWidth, int bottomLineYOffset) {
 		int numOfExtendersToDraw = widthExtension;
 		if (numOfExtendersToDraw >= 3) {
-			ImageUtil.drawOnto(this.backgroundImage, this.bottomSpecialExtender,
+			ImageUtil.drawOnto(this.backgroundImage, this.bottomSpecialExtender.get(),
 					actualWindowWidth - this.bottomRight.getWidth() - this.bottomSpecialExtender.getWidth(), bottomLineYOffset);
 			numOfExtendersToDraw -= 3;
 		}
 		for (int i = 0; i < numOfExtendersToDraw; i++) {
-			ImageUtil.drawOnto(this.backgroundImage, this.bottomExtender, this.bottomLeft.getWidth() + widthExtenderWidth * i,
+			ImageUtil.drawOnto(this.backgroundImage, this.bottomExtender.get(), this.bottomLeft.getWidth() + widthExtenderWidth * i,
 					bottomLineYOffset);
 		}
 	}
 
-	private int drawTitleExtensions(int numberOfTitleExtensionHalves, int offset, BufferedImage widthExtender, boolean rightOfTitle) {
+	private int drawTitleExtensions(int numberOfTitleExtensionHalves, int offset, SkinImage widthExtender, boolean rightOfTitle) {
 		int currentNumOfExtHalvesToDraw = numberOfTitleExtensionHalves;
 		if (currentNumOfExtHalvesToDraw % 2 == 1) {
-			ImageUtil.drawOnto(this.backgroundImage, widthExtender, offset, 0);
+			ImageUtil.drawOnto(this.backgroundImage, widthExtender.get(), offset, 0);
 			offset += rightOfTitle ? 13 : 12;
 			currentNumOfExtHalvesToDraw--;
 		}
 		for (int i = 0; i < currentNumOfExtHalvesToDraw / 2; i++) {
-			ImageUtil.drawOnto(this.backgroundImage, widthExtender, offset, 0);
+			ImageUtil.drawOnto(this.backgroundImage, widthExtender.get(), offset, 0);
 			offset += 25; // widthExtender.getWidth() is 25 in WinAmp skins
 		}
 		return offset;
+	}
+
+	private volatile boolean skinRenderPending = false;
+
+	/**
+	 * Coalesces adjustment-change notifications (one per frame tile image) into a single frame
+	 * re-render per EDT pass, keeping continuous slider drags responsive.
+	 */
+	protected void onSkinAdjustmentChanged() {
+		scheduleSkinRender();
+	}
+
+	/**
+	 * Updates the frame's solid background color — a skin-derived color sampled from the skin's font
+	 * region — and schedules a coalesced re-render, so a new {@link x.mvmn.sonivm.ui.retro.ColorAdjustment}
+	 * becomes visible on the next EDT pass without rebuilding the window.
+	 */
+	public void setBackgroundColor(Color backgroundColor) {
+		this.backgroundColor = backgroundColor;
+		this.wrappedComponentScrollPane.getViewport().setBackground(backgroundColor);
+		scheduleSkinRender();
+	}
+
+	private void scheduleSkinRender() {
+		skinRenderPending = true;
+		SwingUtilities.invokeLater(() -> {
+			if (skinRenderPending) {
+				skinRenderPending = false;
+				renderBackground();
+				repaint();
+			}
+		});
 	}
 
 	@Override

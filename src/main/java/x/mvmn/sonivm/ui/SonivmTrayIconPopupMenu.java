@@ -26,6 +26,7 @@ public class SonivmTrayIconPopupMenu {
 	private final MenuItem miRetroUIMainWindow = new MenuItem("Main Window");
 	private final MenuItem miRetroUIEQWindow = new MenuItem("Equalizer");
 	private final MenuItem miRetroUIPlaylistWindow = new MenuItem("Playlist");
+	private final MenuItem miRetroUIColors = new MenuItem("Colors...");
 	private final Menu miRetroUISkins = new Menu("Skins...");
 	private final MenuItem miRetroUISkinsBrowser = new MenuItem("Skins browser...");
 	private final MenuItem miImportSkins = new MenuItem("Import skins...");
@@ -46,6 +47,7 @@ public class SonivmTrayIconPopupMenu {
 		retroUIMenu.add(miRetroUIMainWindow);
 		retroUIMenu.add(miRetroUIEQWindow);
 		retroUIMenu.add(miRetroUIPlaylistWindow);
+		retroUIMenu.add(miRetroUIColors);
 		retroUIMenu.add(miRetroUISkins);
 		retroUIMenu.add(miRetroUISkinsBrowser);
 		retroUIMenu.add(miImportSkins);
@@ -69,6 +71,7 @@ public class SonivmTrayIconPopupMenu {
 		miRetroUIMainWindow.addActionListener(actEvent -> sonivmUI.onShowRetroUIMainWindow());
 		miRetroUIEQWindow.addActionListener(actEvent -> sonivmUI.onShowRetroUIEQWindow());
 		miRetroUIPlaylistWindow.addActionListener(actEvent -> sonivmUI.onShowRetroUIPlaylistWindow());
+		miRetroUIColors.addActionListener(actEvent -> sonivmUI.onShowRetroUIColorsDialog());
 
 		miImportSkins.addActionListener(actEvent -> sonivmUI.onImportSkins());
 		miRefreshSkinsList.addActionListener(actEvent -> sonivmUI.onRefreshSkinsList());

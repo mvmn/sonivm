@@ -8,6 +8,7 @@ import java.util.Set;
 
 import x.mvmn.sonivm.impl.RepeatMode;
 import x.mvmn.sonivm.impl.ShuffleMode;
+import x.mvmn.sonivm.ui.retro.ColorAdjustment;
 import x.mvmn.sonivm.util.Tuple4;
 
 public interface PreferencesService {
@@ -55,6 +56,10 @@ public interface PreferencesService {
 	int getEqGain();
 
 	void setEqGain(int eqGain);
+
+	ColorAdjustment getSkinColorAdjustment();
+
+	void setSkinColorAdjustment(ColorAdjustment value);
 
 	ShuffleMode getShuffleMode();
 

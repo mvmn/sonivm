@@ -14,8 +14,8 @@ import x.mvmn.sonivm.ui.util.swing.SwingUtil;
 
 public class RasterUITextComponent extends RasterUIComponent {
 
-	protected final Color backgroundColor;
-	protected final Color textColor;
+	protected volatile Color backgroundColor;
+	protected volatile Color textColor;
 	@Setter
 	protected volatile int rollTextOffset;
 	protected volatile String text = "";
@@ -36,7 +36,7 @@ public class RasterUITextComponent extends RasterUIComponent {
 			int y,
 			int rollTextOffset) {
 		super(parent, new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB), x, y);
-		this.image = super.image;
+		this.image = super.getImage();
 		this.originalWidth = width;
 		this.originalHeight = height;
 		this.backgroundColor = backgroundColor;
@@ -76,6 +76,16 @@ public class RasterUITextComponent extends RasterUIComponent {
 
 	public void setOffset(int offset) {
 		this.xOffset = offset;
+		render();
+	}
+
+	/**
+	 * Updates the skin-derived background and text colors and re-renders, so the scrolling track name
+	 * reflects a new {@link x.mvmn.sonivm.ui.retro.ColorAdjustment} in place, without rebuilding the window.
+	 */
+	public void setColors(Color backgroundColor, Color textColor) {
+		this.backgroundColor = backgroundColor;
+		this.textColor = textColor;
 		render();
 	}
 

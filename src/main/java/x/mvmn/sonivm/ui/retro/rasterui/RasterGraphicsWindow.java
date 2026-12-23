@@ -28,6 +28,8 @@ import javax.swing.plaf.LayerUI;
 
 import lombok.Getter;
 import lombok.Setter;
+import x.mvmn.sonivm.ui.retro.SkinAdjustmentService;
+import x.mvmn.sonivm.ui.retro.SkinImage;
 import x.mvmn.sonivm.ui.util.swing.ImageUtil;
 import x.mvmn.sonivm.ui.util.swing.RectLocationAndSize;
 import x.mvmn.sonivm.ui.util.swing.RectanglePointRange;
@@ -35,9 +37,10 @@ import x.mvmn.sonivm.ui.util.swing.RectanglePointRange;
 public class RasterGraphicsWindow extends JFrame implements RectLocationAndSize {
 	private static final long serialVersionUID = 6971200625034588294L;
 
-	protected final BufferedImage backgroundImage;
+	protected final SkinImage backgroundImage;
 	protected volatile BufferedImage layerUIPreRender;
-	protected final BufferedImage transparencyMask;
+	protected final SkinImage transparencyMask;
+	protected volatile SkinAdjustmentService adjustmentService;
 	protected final int initialWidth;
 	protected final int initialHeight;
 	protected final RectanglePointRange moveZone;
@@ -72,12 +75,24 @@ public class RasterGraphicsWindow extends JFrame implements RectLocationAndSize 
 			RectanglePointRange moveZone,
 			RectanglePointRange resizeZone,
 			RectanglePointRange closeZone) {
+		this(width, height, backgroundImage, transparencyMask, moveZone, resizeZone, closeZone, null);
+	}
+
+	public RasterGraphicsWindow(int width,
+			int height,
+			BufferedImage backgroundImage,
+			BufferedImage transparencyMask,
+			RectanglePointRange moveZone,
+			RectanglePointRange resizeZone,
+			RectanglePointRange closeZone,
+			SkinAdjustmentService adjustmentService) {
 		this.setUndecorated(true);
 		super.setBackground(new Color(0, 0, 0, 0));
 		this.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
-		this.backgroundImage = backgroundImage;
+		this.adjustmentService = adjustmentService;
+		this.backgroundImage = registerSkinImage(backgroundImage, this::repaint);
 		this.layerUIPreRender = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-		this.transparencyMask = transparencyMask;
+		this.transparencyMask = transparencyMask != null ? registerSkinImage(transparencyMask, this::repaint) : null;
 		this.initialWidth = width;
 		this.initialHeight = height;
 		this.moveZone = moveZone;
@@ -112,15 +127,37 @@ public class RasterGraphicsWindow extends JFrame implements RectLocationAndSize 
 		this.initMoveResize();
 	}
 
+	/**
+	 * Wraps a skin-derived image with this window's adjustment service (when present), so paint
+	 * fetches adjusted pixels and adjustment changes repaint this window. Without a service the
+	 * image is wrapped raw, preserving identity behavior.
+	 */
+	protected SkinImage registerSkinImage(BufferedImage raw, Runnable onChange) {
+		return adjustmentService != null ? adjustmentService.register(raw, onChange) : SkinImage.of(raw);
+	}
+
+	SkinAdjustmentService getAdjustmentService() {
+		return adjustmentService;
+	}
+
 	protected void paintBackgroundPanel(Graphics g) {
 		Graphics2D g2 = (Graphics2D) g;
 		g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1.0f));
-		if (RasterGraphicsWindow.this.getWidth() == initialWidth) {
-			g2.drawImage(backgroundImage, 0, 0, null);
-		} else {
-			g2.drawImage(backgroundImage.getScaledInstance(RasterGraphicsWindow.this.getWidth(), -1, Image.SCALE_SMOOTH), 0, 0, null);
-		}
+		paintBackgroundImage(g2, backgroundImage, initialWidth, RasterGraphicsWindow.this.getWidth());
 		applyTransparencyMask(g2);
+	}
+
+	/**
+	 * Draws the background at the given target width — unscaled at natural size, smoothly scaled
+	 * when resized. Static and {@link SkinImage}-based so headless tests can compare
+	 * identity-adjustment rendering against raw rendering pixel-for-pixel.
+	 */
+	static void paintBackgroundImage(Graphics2D g2, SkinImage background, int initialWidth, int targetWidth) {
+		if (targetWidth == initialWidth) {
+			g2.drawImage(background.get(), 0, 0, null);
+		} else {
+			g2.drawImage(background.get().getScaledInstance(targetWidth, -1, Image.SCALE_SMOOTH), 0, 0, null);
+		}
 	}
 
 	protected void paintLayerUI(Graphics g, JComponent c) {
@@ -178,10 +215,10 @@ public class RasterGraphicsWindow extends JFrame implements RectLocationAndSize 
 	protected void applyTransparencyMask(Graphics2D g2) {
 		if (transparencyMask != null) {
 			if (RasterGraphicsWindow.this.getWidth() == initialWidth) {
-				ImageUtil.applyTransparency(g2, transparencyMask);
+				ImageUtil.applyTransparency(g2, transparencyMask.get());
 			} else {
 				ImageUtil.applyTransparency(g2,
-						transparencyMask.getScaledInstance(RasterGraphicsWindow.this.getWidth(), -1, Image.SCALE_SMOOTH));
+						transparencyMask.get().getScaledInstance(RasterGraphicsWindow.this.getWidth(), -1, Image.SCALE_SMOOTH));
 			}
 		}
 	}
