@@ -19,11 +19,11 @@ Features:
 - Smart shuffle (with a smarter party shuffle coming later)
 - Search in play queue
 - Minimize to System Tray
+- Guess the music game (where a random track from music library is played, and one has to guess from a number of options which artist/album/track it is)
 
 Planned features:
 - Music library management
 - Advanced “party-shuffle” modes, like year-range based shuffle, rating based shuffle etc. The rating based one would require functionality to rate tracks of course
-- Guess the music game (where a random track from music library is played, and one has to guess from a number of options which artist/album/track it is)
 - Gapeless playback for individual files
 - (If I can pull if off) Support of WinAmp 2 skins AKA “classic skins”
 - Other minor improvements (like saving/restoring UI location/size between restarts)
