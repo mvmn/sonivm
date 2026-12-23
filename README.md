@@ -25,7 +25,6 @@ Planned features:
 - Music library management
 - Advanced “party-shuffle” modes, like year-range based shuffle, rating based shuffle etc. The rating based one would require functionality to rate tracks of course
 - Gapeless playback for individual files
-- Other minor improvements (like saving/restoring UI location/size between restarts)
 
 Requires Java 8 (AKA Java 1.8) or above
 
